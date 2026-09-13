@@ -18,12 +18,13 @@ This repository contains my dotfiles and automated setup scripts. The environmen
   * Debug Adapter Protocol (DAP) integration for Go (`delve`) and C/C++/Rust (`codelldb`) with automatic `.vscode/launch.json` discovery.
   * Git merge conflict resolution via `diffview.nvim`.
 * **Tmux & Terminal:** Catppuccin Mocha theme applied consistently across Tmux, Alacritty, and the Neovim UI.
-* **AI Integration:** Automated setup for the Gemini CLI. On personal Linux environments, the CLI is securely sandboxed using gVisor (`runsc`).
+* **AI Integration:** Automated setup and updates for the Antigravity CLI (`agy`).
+* **Container Sandboxing:** Automated installation and Docker configuration for gVisor (`runsc`) on personal Linux environments.
 
 ## Limitations
 
 * **Platform Constraints:** Certain installation tasks (e.g., Google Chrome, Docker) are only fully implemented for macOS (via Homebrew) and Fedora (via DNF). Other Linux distributions may fallback to AppImages or require manual installation.
-* **Gemini Sandboxing:** The gVisor (`runsc`) security sandbox for the Gemini CLI is only conditionally configured for Linux systems under the `--personal` profile.
+* **gVisor Sandboxing:** The gVisor (`runsc`) security runtime is only conditionally configured for Linux systems under the `--personal` profile.
 
 ## Prerequisites
 
@@ -51,7 +52,8 @@ To install or update a specific component without running the entire suite:
 ```bash
 ./setup.sh --target nvim
 ./setup.sh --target zsh
-./setup.sh --target gemini
+./setup.sh --target gvisor
+./setup.sh --target antigravity
 ```
 
 ### Manual Installation

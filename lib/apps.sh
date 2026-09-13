@@ -188,62 +188,82 @@ task_ripgrep() { sys_install "rg" "ripgrep"; }
 # Neovim dependencies
 task_node() { sys_install "node" "nodejs"; }
 
-task_gemini() {
+task_gvisor() {
     # Only install on Linux
-    if [[ "$(get_os)" == "Darwin" ]]; then
-        log_info "Skipping Gemini CLI installation on macOS."
+    if [[ "$(get_os)" != "Linux" ]]; then
+        log_info "Skipping gVisor installation (Linux only)."
         return 0
     fi
 
-    log_info "Installing gVisor (runsc) for Gemini CLI sandbox..."
-    
+    log_info "Installing / updating gVisor (runsc)..."
+
     local ARCH=$(uname -m)
     local URL="https://storage.googleapis.com/gvisor/releases/release/latest/${ARCH}"
     local TMP_DIR="/tmp/gvisor_install"
-    
+
     mkdir -p "$TMP_DIR"
-    
+
     # Download runsc and its checksum, gracefully handling wget errors for set -e
     wget -q -O "$TMP_DIR/runsc" "${URL}/runsc" || {
         log_error "Failed to download runsc"
+        rm -rf "$TMP_DIR"
         return 0
     }
     wget -q -O "$TMP_DIR/runsc.sha512" "${URL}/runsc.sha512" || {
         log_error "Failed to download runsc checksum"
+        rm -rf "$TMP_DIR"
         return 0
     }
 
-    # Verify checksum
-    cd "$TMP_DIR"
-    if sha512sum -c runsc.sha512 >/dev/null 2>&1; then
+    # Verify checksum (subshell keeps the cd scoped, so it doesn't affect the parent script)
+    if (cd "$TMP_DIR" && sha512sum -c runsc.sha512 >/dev/null 2>&1); then
         chmod a+rx runsc
         sudo mv runsc /usr/local/bin/ || {
             log_error "Failed to move runsc to /usr/local/bin"
+            rm -rf "$TMP_DIR"
             return 0
         }
-        
-        # Configure Docker Daemon
-        log_info "Configuring Docker daemon with runsc..."
-        sudo /usr/local/bin/runsc install || log_error "Failed to install runsc to docker"
-        sudo systemctl restart docker || log_error "Failed to restart docker"
+
+        # Configure Docker Daemon if Docker is installed
+        if command -v docker &>/dev/null; then
+            log_info "Configuring Docker daemon with runsc..."
+            sudo /usr/local/bin/runsc install || log_error "Failed to install runsc to docker"
+            sudo systemctl restart docker || log_error "Failed to restart docker"
+        fi
         log_success "gVisor (runsc) installed and configured."
     else
         log_error "gVisor checksum verification failed. Skipping installation."
     fi
-    
-    rm -rf "$TMP_DIR"
-    
-    log_info "Installing @google/gemini-cli..."
-    npm install -g @google/gemini-cli || {
-        log_error "Failed to install @google/gemini-cli. Skipping."
-        return 0
-    }
 
-    local zshrc_local="$HOME/.zshrc.local"
-    if ! grep -q "export GEMINI_SANDBOX=runsc" "$zshrc_local" 2>/dev/null; then
-        log_info "Adding GEMINI_SANDBOX to $zshrc_local"
-        echo "export GEMINI_SANDBOX=runsc" >> "$zshrc_local"
+    rm -rf "$TMP_DIR"
+}
+
+task_antigravity() {
+    log_info "Checking Antigravity CLI..."
+
+    if command -v agy &>/dev/null; then
+        log_info "Antigravity CLI is already installed. Checking for updates..."
+        agy update || log_warning "Failed to update Antigravity CLI"
+        return 0
     fi
+
+    log_info "Installing Antigravity CLI..."
+    if command -v curl &>/dev/null; then
+        curl -fsSL https://antigravity.google/cli/install.sh | bash || {
+            log_error "Failed to install Antigravity CLI"
+            return 0
+        }
+    elif command -v wget &>/dev/null; then
+        wget -qO- https://antigravity.google/cli/install.sh | bash || {
+            log_error "Failed to install Antigravity CLI"
+            return 0
+        }
+    else
+        log_error "Neither curl nor wget found. Cannot install Antigravity CLI."
+        return 1
+    fi
+
+    log_success "Antigravity CLI setup complete."
 }
 
 task_go() { sys_install "go" "golang"; }

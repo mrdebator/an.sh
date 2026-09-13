@@ -44,7 +44,8 @@ APPS_PERSONAL=(
     "docker"
     "chrome"
     "gcm"
-    "gemini"
+    "gvisor"
+    "antigravity"
 )
 
 # Installed ONLY on Work machines
