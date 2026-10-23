@@ -574,3 +574,100 @@ task_fonts() {
         log_success "Fonts already installed"
     fi
 }
+
+# ------------------------------------------------------------------------------
+#  Tasks: Remote Access & Headless GUI Streaming
+# ------------------------------------------------------------------------------
+
+task_mosh() {
+    sys_install "mosh"
+}
+
+task_tailscale() {
+    if [[ "$(get_os)" == "Darwin" ]]; then
+        if [[ ! -d "/Applications/Tailscale.app" ]]; then
+            log_info "Installing Tailscale (Cask)..."
+            brew install --cask tailscale
+        else
+            log_success "Tailscale is already installed."
+        fi
+    else
+        if command -v tailscale &>/dev/null; then
+            log_success "Tailscale is already installed."
+        else
+            log_info "Installing Tailscale..."
+            sys_install "tailscale"
+        fi
+
+        if command -v systemctl &>/dev/null; then
+            sudo systemctl enable --now tailscaled || log_warning "Could not enable tailscaled service."
+        fi
+    fi
+}
+
+task_betterdisplay() {
+    if [[ "$(get_os)" != "Darwin" ]]; then
+        log_info "Skipping BetterDisplay installation (macOS only)."
+        return 0
+    fi
+
+    if [[ ! -d "/Applications/BetterDisplay.app" ]]; then
+        log_info "Installing BetterDisplay (Cask)..."
+        brew install --cask betterdisplay
+    else
+        log_success "BetterDisplay is already installed."
+    fi
+}
+
+task_sunshine() {
+    if [[ "$(get_os)" != "Darwin" ]]; then
+        log_info "Skipping Sunshine installation (macOS host only)."
+        return 0
+    fi
+
+    if command -v sunshine &>/dev/null; then
+        log_success "Sunshine is already installed."
+    else
+        log_info "Installing Sunshine from LizardByte tap (with formula-scoped trust)..."
+        brew tap LizardByte/homebrew
+        brew trust --formula LizardByte/homebrew/sunshine 2>/dev/null || brew trust LizardByte/homebrew
+        brew install LizardByte/homebrew/sunshine
+    fi
+
+    mkdir -p "$HOME/.config/sunshine"
+}
+
+task_moonlight() {
+    if [[ "$(get_os)" != "Linux" ]] || [[ "$(detect_package_manager)" != "dnf" ]]; then
+        log_info "Skipping Moonlight installation (Fedora Flatpak only)."
+        return 0
+    fi
+
+    if ! command -v flatpak &>/dev/null; then
+        log_info "Installing Flatpak..."
+        sys_install "flatpak"
+    fi
+
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+    if flatpak info com.moonlight_stream.Moonlight &>/dev/null; then
+        log_success "Moonlight (Flatpak) is already installed."
+    else
+        log_info "Installing Moonlight via Flatpak..."
+        flatpak install -y --noninteractive flathub com.moonlight_stream.Moonlight
+        log_success "Moonlight installed."
+    fi
+}
+
+task_scripts() {
+    local dotfiles_root
+    dotfiles_root="$(get_script_dir)/.."
+    chmod +x "$dotfiles_root/scripts/.local/bin/"* 2>/dev/null || true
+    stow_package "scripts"
+    if [[ "$(get_os)" == "Darwin" ]]; then
+        stow_package "macos"
+    fi
+}
+
+
+

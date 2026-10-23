@@ -24,6 +24,7 @@ APPS_COMMON=(
     "gcc"
     "neovim"
     "tmux"
+    "mosh"
     "fzf"
     "bat"
     "stow"
@@ -46,6 +47,10 @@ APPS_PERSONAL=(
     "gcm"
     "gvisor"
     "antigravity"
+    "tailscale"
+    "betterdisplay"
+    "sunshine"
+    "moonlight"
 )
 
 # Installed ONLY on Work machines
@@ -123,15 +128,22 @@ fi
 if [[ "$TARGET" == "all" ]]; then
     log_info ":: Stowing Dotfiles..."
 
+    # Ensure utility scripts are executable before stowing
+    chmod +x "$SCRIPT_DIR/scripts/.local/bin/"* 2>/dev/null || true
+
     # Always stow base packages
     # (You can customize this list if you have packages you don't want everywhere)
     STOW_PACKAGES=(
         "alacritty"
         "nvim"
+        "scripts"
         "tmux"
         "vim"
         "zsh"
     )
+    if [[ "$(get_os)" == "Darwin" ]]; then
+        STOW_PACKAGES+=("macos")
+    fi
     stow_list "${STOW_PACKAGES[@]}"
 
     # Profile-specific stowing (if they exist)
