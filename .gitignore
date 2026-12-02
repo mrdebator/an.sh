@@ -5,3 +5,5 @@ nvim/.config/nvim/lazy-lock.json
 .zshrc.local
 !.local/
 !.local/**
+# Compiled local Go utilities
+cmd/spidey/spidey

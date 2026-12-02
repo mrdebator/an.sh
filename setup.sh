@@ -35,6 +35,13 @@ APPS_COMMON=(
     "ripgrep"
     "node"
     "go"
+    "zoxide"
+    "delta"
+    "difftastic"
+    "jj"
+    "nushell"
+    "gh"
+    "spidey"
 )
 
 # Installed ONLY on Personal machines
@@ -51,13 +58,12 @@ APPS_PERSONAL=(
     "betterdisplay"
     "sunshine"
     "moonlight"
+    "herdr"
 )
 
 # Installed ONLY on Work machines
 APPS_WORK=(
     # Add work-specific tools here
-    # "slack"
-    # "vpn-client"
 )
 
 # 3. Argument Parsing
@@ -131,25 +137,39 @@ if [[ "$TARGET" == "all" ]]; then
     # Ensure utility scripts are executable before stowing
     chmod +x "$SCRIPT_DIR/scripts/.local/bin/"* 2>/dev/null || true
 
-    # Always stow base packages
-    # (You can customize this list if you have packages you don't want everywhere)
+    # Common CLI packages stowed on both --personal and --work
     STOW_PACKAGES=(
         "alacritty"
         "nvim"
-        "scripts"
         "tmux"
         "vim"
         "zsh"
+        "git"
     )
-    if [[ "$(get_os)" == "Darwin" ]]; then
-        STOW_PACKAGES+=("macos")
+    if [[ "$PROFILE" == "personal" ]]; then
+        if [[ -d "$SCRIPT_DIR/herdr" ]]; then
+            STOW_PACKAGES+=("herdr")
+        fi
+        if [[ "$(get_os)" == "Darwin" ]]; then
+            STOW_PACKAGES+=("macos")
+        fi
     fi
     stow_list "${STOW_PACKAGES[@]}"
 
+    # Auto-stow custom Oh My Zsh theme
+    if [[ -d "$HOME/.oh-my-zsh" ]]; then
+        stow_package "oh-my-zsh" "$HOME/.oh-my-zsh"
+    fi
+
+    # Stow with --no-folding so ~/.local/bin and ~/.gemini/config/plugins remain real dirs
+    stow_package "scripts" "$HOME" "--no-folding"
+    if [[ -d "$SCRIPT_DIR/antigravity" ]]; then
+        stow_package "antigravity" "$HOME" "--no-folding"
+    fi
     # Profile-specific stowing (if they exist)
-    if [[ -d "profiles/$PROFILE" ]]; then
+    if [[ -d "$SCRIPT_DIR/profiles/$PROFILE" ]]; then
         log_info ":: Applying $PROFILE profile overrides..."
-        stow --restow --target="$HOME" --dir="profiles" "$PROFILE"
+        stow --restow --target="$HOME" --dir="$SCRIPT_DIR/profiles" "$PROFILE"
     fi
 fi
 
@@ -158,5 +178,5 @@ log_success "Setup Complete!"
 echo ""
 echo "Next Steps:"
 echo "  1. Restart your shell: exec zsh"
-echo "  2. Open Neovim to install plugins"
+echo "  2. Open Neovim to install/update plugins"
 echo ""

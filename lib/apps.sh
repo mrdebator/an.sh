@@ -184,6 +184,111 @@ task_bat() { sys_install "bat"; }
 task_stow() { sys_install "stow"; }
 task_neovim() { sys_install "nvim" "neovim"; }
 task_ripgrep() { sys_install "rg" "ripgrep"; }
+task_zoxide() { sys_install "zoxide"; }
+task_delta() { sys_install "delta" "git-delta"; }
+task_difftastic() { sys_install "difft" "difftastic"; }
+task_jj() { sys_install "jj" "jujutsu"; }
+task_nushell() { sys_install "nu" "nushell"; }
+
+task_gh() {
+    sys_install "gh"
+    if [[ "${PROFILE:-personal}" == "personal" ]] && command -v gh &>/dev/null; then
+        if gh auth status &>/dev/null 2>&1; then
+            if ! gh extension list 2>/dev/null | grep -q "gh-dash"; then
+                log_info "Installing gh-dash extension..."
+                gh extension install dlvhdr/gh-dash || log_warning "Could not install gh-dash (skipping)"
+            fi
+        fi
+    fi
+}
+
+task_spidey() {
+    local dotfiles_root
+    dotfiles_root="$(get_script_dir)/.."
+    local spidey_src="$dotfiles_root/cmd/spidey"
+
+    if [[ ! -d "$spidey_src" ]]; then
+        log_warning "cmd/spidey source directory not found yet; skipping build."
+        return 0
+    fi
+    if ! command -v go &>/dev/null; then
+        log_warning "Go toolchain not found; skipping spidey build."
+        return 0
+    fi
+
+    mkdir -p "$HOME/.local/bin"
+    log_info "Building static Go binary: spidey..."
+    if (cd "$spidey_src" && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$HOME/.local/bin/spidey" .); then
+        log_success "Built ~/.local/bin/spidey"
+    else
+        log_warning "Failed to build spidey (non-fatal)"
+    fi
+}
+
+task_herdr() {
+    # Personal profile only
+    if [[ "${PROFILE:-personal}" == "work" ]]; then
+        log_info "Skipping herdr installation (--work profile)."
+        return 0
+    fi
+
+    if command -v herdr &>/dev/null; then
+        log_success "herdr is already installed"
+    elif [[ "$(get_os)" == "Darwin" ]]; then
+        log_info "Installing herdr via Homebrew..."
+        brew install herdr || log_warning "Failed to install herdr via brew (skipping)"
+    else
+        log_info "Installing herdr Linux release binary to ~/.local/bin/herdr..."
+        local arch asset_pattern download_url
+        arch="$(uname -m)"
+        case "$arch" in
+        x86_64) asset_pattern="linux-x86_64" ;;
+        aarch64 | arm64) asset_pattern="linux-aarch64" ;;
+        *)
+            log_warning "Unsupported architecture for herdr: $arch (skipping)"
+            return 0
+            ;;
+        esac
+
+        download_url=$(curl -fsSL "https://api.github.com/repos/herdrdev/herdr/releases/latest" 2>/dev/null |
+            grep "browser_download_url" |
+            grep -i "$asset_pattern" |
+            grep -v "\.sha256" |
+            cut -d '"' -f 4 |
+            head -n 1 || true)
+
+        if [[ -z "$download_url" ]]; then
+            log_warning "Could not resolve herdr release asset for $asset_pattern (skipping)."
+            return 0
+        fi
+
+        mkdir -p "$HOME/.local/bin"
+        local tmp_dir="/tmp/herdr_install"
+        rm -rf "$tmp_dir" && mkdir -p "$tmp_dir"
+        if curl -fsSL -o "$tmp_dir/herdr_asset" "$download_url"; then
+            if [[ "$download_url" == *.tar.gz || "$download_url" == *.tgz ]]; then
+                tar -xzf "$tmp_dir/herdr_asset" -C "$tmp_dir"
+                local bin_path
+                bin_path=$(find "$tmp_dir" -type f -name "herdr" | head -n 1)
+                if [[ -n "$bin_path" ]]; then
+                    install -m 0755 "$bin_path" "$HOME/.local/bin/herdr"
+                    log_success "Installed ~/.local/bin/herdr"
+                fi
+            else
+                install -m 0755 "$tmp_dir/herdr_asset" "$HOME/.local/bin/herdr"
+                log_success "Installed ~/.local/bin/herdr"
+            fi
+        else
+            log_warning "Failed to download herdr from $download_url (skipping)"
+        fi
+        rm -rf "$tmp_dir"
+    fi
+
+    if command -v herdr &>/dev/null; then
+        log_info "Ensuring herdr antigravity-cli integration is installed..."
+        herdr integration install antigravity-cli >/dev/null 2>&1 || true
+    fi
+}
 
 # Neovim dependencies
 task_node() { sys_install "node" "nodejs"; }
@@ -663,11 +768,8 @@ task_scripts() {
     local dotfiles_root
     dotfiles_root="$(get_script_dir)/.."
     chmod +x "$dotfiles_root/scripts/.local/bin/"* 2>/dev/null || true
-    stow_package "scripts"
+    stow_package "scripts" "$HOME" "--no-folding"
     if [[ "$(get_os)" == "Darwin" ]]; then
         stow_package "macos"
     fi
 }
-
-
-

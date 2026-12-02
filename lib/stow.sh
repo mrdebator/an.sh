@@ -21,10 +21,16 @@ stow_backup_conflict() {
     fi
 
     # CRITICAL SAFETY CHECK:
-    # If the target ans source resolve to the exact same physical file,
-    # it means we are already linked (perhaps via a parent directory symlink).
-    # Do NOT move it.
+    # If the target and source resolve to the exact same physical file:
+    # - If it's an absolute symlink, GNU Stow refuses to adopt it, so unlink it
+    #   and let Stow recreate a managed relative symlink.
+    # - Otherwise it's already managed by Stow; skip backup.
     if [[ "$(realpath "$target")" == "$(realpath "$source_file")" ]]; then
+        if [[ -L "$target" && "$(readlink "$target")" == /* ]]; then
+            log_info "Converting absolute symlink '$target' to Stow-managed relative symlink."
+            rm -f "$target"
+            return
+        fi
         log_info "target '$target' is already linked to source. Skipping backup."
         return
     fi
@@ -39,10 +45,11 @@ stow_backup_conflict() {
 stow_package() {
     local pkg="$1"
     local target_home="${2:-$HOME}"
+    local extra_flags="${3:-}"
     local dotfiles_root
     dotfiles_root=$(get_script_dir)/..
 
-    log_info "Stowing package: [$pkg]"
+    log_info "Stowing package: [$pkg]${extra_flags:+ ($extra_flags)}"
 
     # 1. Check if package exists
     if [[ ! -d "$dotfiles_root/$pkg" ]]; then
@@ -71,19 +78,24 @@ stow_package() {
     done
 
     # 4. Remove empty backup dir if no conflicts were found
-    rmdir "$backup_dir" 2>/dev/null
+    rmdir "$backup_dir" 2>/dev/null || true
 
     # 5. Run Stow
     # -v: verbose
     # -R: restow (prune old links, make new ones)
     # -t: target directory
     # -d: dotfiles dir
-    stow -v -R -t "$target_home" -d "$dotfiles_root" "$pkg"
+    local -a stow_args=(-v -R -t "$target_home" -d "$dotfiles_root")
+    if [[ -n "$extra_flags" ]]; then
+        # shellcheck disable=SC2206
+        stow_args+=($extra_flags)
+    fi
 
-    if [[ $? -eq 0 ]]; then
+    if stow "${stow_args[@]}" "$pkg"; then
         log_success "Stowed $pkg"
     else
         log_error "Stow failed for $pkg"
+        return 1
     fi
 }
 

@@ -1,0 +1,38 @@
+# Shared Git configuration for an.sh
+# Included idempotently from ~/.gitconfig via `include.path` so machine-local
+# identity (user.name, user.email), credential helpers, and work overrides remain untouched.
+
+[merge]
+    conflictStyle = zdiff3
+
+[diff]
+    colorMoved = default
+
+[delta]
+    navigate = true
+    side-by-side = true
+    line-numbers = true
+    hyperlinks = true
+    dark = true
+    # Explicit Catppuccin Mocha palette (no custom bat cache required)
+    syntax-theme = TwoDark
+    minus-style = syntax "#3b2832"
+    minus-emph-style = syntax "#5c3947"
+    plus-style = syntax "#263834"
+    plus-emph-style = syntax "#36544d"
+    line-numbers-minus-style = "#f38ba8"
+    line-numbers-plus-style = "#a6e3a1"
+    line-numbers-zero-style = "#6c7086"
+    line-numbers-left-style = "#585b70"
+    line-numbers-right-style = "#585b70"
+    hunk-header-style = file line-number syntax
+    hunk-header-decoration-style = "#89b4fa" box
+    file-style = bold "#cdd6f4"
+    file-decoration-style = "#89b4fa" ul
+
+[alias]
+    # Structural AST diffs via difftastic
+    dft = -c diff.external=difft diff
+    dft-show = -c diff.external=difft show --ext-diff
+    dft-log = -c diff.external=difft log -p --ext-diff
+    dft-pr = "!f() { base=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/@@' || echo origin/main); git -c diff.external=difft diff \"${1:-$base}...HEAD\"; }; f"
