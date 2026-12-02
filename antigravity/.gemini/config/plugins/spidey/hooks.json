@@ -1,0 +1,25 @@
+{
+  "spidey-tracker": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "~/.local/bin/spidey hook session-start",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "~/.local/bin/spidey hook pre-invocation",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "~/.local/bin/spidey hook stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

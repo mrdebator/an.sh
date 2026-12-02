@@ -1,318 +1,117 @@
-# Personal Development Environment Cheatsheet
+# Development Environment Cheatsheet (`an.sh` v2 "Spidey Edition")
 
-## Tmux Commands
+## Multiplexer Commands (Herdr `--personal` & Tmux `--work`)
 
-**Prefix Key:** `Ctrl+a` (changed from default `Ctrl+b`)
+**Prefix Key:** `Ctrl+a` (shared 1:1 across both Herdr and Tmux)
 
-### Session Management
+### Sessions, Workstreams & Agent Orchestration
 
-| **Key**               | **Action**          |
-| --------------------- | ------------------- |
-| `tmux`                | Start new session   |
-| `tmux new -s name`    | Start named session |
-| `tmux ls`             | List sessions       |
-| `tmux attach -t name` | Attach to session   |
-| `Ctrl+a d`            | Detach from session |
-| `Ctrl+a $`            | Rename session      |
+| **Key / Command** | **Action** | **Environment** |
+| ----------------- | ---------- | --------------- |
+| `Ctrl+a b` | Toggle scrollable vertical `Workspaces -> Tabs` sidebar (`hidden` when collapsed) | Herdr (`--personal`) |
+| `Ctrl+a Space` | Open `spidey` `fzf` Workstream & Agent History palette (`Enter` jump/resume, `Ctrl-r` rename & lock, `Ctrl-n` new workstream, `Ctrl-b` bind conversation) | Tmux (`--work`) |
+| `ws` / `sw` | Launch `spidey` switcher (auto-restores saved sessions lazily if outside Tmux) | Shell |
+| `wt <name>` | Create & `cd` into isolated `git worktree` (or `jj workspace`) for parallel agent work | Shell |
+| `Ctrl+a e` | Toggle/focus 50/50 vertical Neovim split alongside active agent pane | Herdr & Tmux |
+| `Ctrl+a g` | Open `gh-dash` GitHub PR dashboard in centered popup | Herdr & Tmux |
+| `Ctrl+a d` / `$` | Detach session / rename session | Tmux |
 
-### Window Management
+### Window / Tab & Pane Management
 
-| **Key**      | **Action**                  |
-| ------------ | --------------------------- |
-| `Ctrl+a c`   | Create new window           |
-| `Ctrl+a ,`   | Rename window               |
-| `Ctrl+a &`   | Kill window                 |
-| `Ctrl+a 1-9` | Switch to window number     |
-| `Alt+H`      | Previous window (no prefix) |
-| `Alt+L`      | Next window (no prefix)     |
+| **Key** | **Action** |
+| ------- | ---------- |
+| `Ctrl+a c` | Create new window / tab |
+| `Ctrl+a ,` | Rename window (Tmux) |
+| `Ctrl+a \|` / `-` | Split vertical (right) / horizontal (down) in current directory |
+| `Ctrl+a x` / `z` | Close pane / toggle pane zoom |
+| `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` | Navigate panes (no prefix) |
+| `Alt+Shift+H` / `Alt+Shift+L` | Previous / next window or tab (no prefix) |
+| Mouse drag release / `y` | Copy-on-select via OSC 52 + clipboard toast (locally and over remote SSH) |
+| `Ctrl+a [` / `]` | Enter vi copy mode / paste buffer (Tmux) |
 
-### Pane Management
+---
 
-| **Key**          | **Action**           |
-| ---------------- | -------------------- |
-| `Ctrl+a \|`      | Split vertical       |
-| `Ctrl+a -`       | Split horizontal     |
-| `Ctrl+a x`       | Kill pane            |
-| `Ctrl+a z`       | Toggle pane zoom     |
-| `Ctrl+a {` / `}` | Move pane left/right |
-| `Ctrl+a o`       | Cycle through panes  |
-| `Ctrl+a q`       | Show pane numbers    |
+## 3-Gear Terminal PR & Diff Review
 
-### Pane Navigation
+| **Gear** | **Key / Command** | **Action** |
+| -------- | ----------------- | ---------- |
+| **Gear 1a (Line Diffs)** | `git diff` / `jj diff` | Catppuccin Mocha side-by-side diffs via `delta` (`n`/`N` jump files) |
+| **Gear 1b (AST Diffs)** | `dft` / `git dft` / `git dft-pr` | Tree-sitter structural diffs via `difftastic` (ignores refactor/indent noise) |
+| **Gear 2 (Multi-File PR)** | `pr-diff` or Neovim `<Space>gp` | `:DiffviewOpen origin/HEAD...HEAD --imply-local` (file tree + live LSP inside diffs) |
+| **Gear 3 (GitHub PR TUI)** | `prd` or `Ctrl+a g` | Browse open PRs, CI status, and approvals in `gh-dash` |
 
-| **Key** | **Action**                    |
-| ------- | ----------------------------- |
-| `Alt+←` | Select left pane (no prefix)  |
-| `Alt+→` | Select right pane (no prefix) |
-| `Alt+↑` | Select upper pane (no prefix) |
-| `Alt+↓` | Select lower pane (no prefix) |
-
-### Other Features
-
-| **Key**          | **Action**                           |
-| ---------------- | ------------------------------------ |
-| Mouse click/drag | Select panes/windows, resize, scroll |
-| `Ctrl+a [`       | Enter copy mode                      |
-| `Ctrl+a ]`       | Paste from buffer                    |
+---
 
 ## NeoVim Commands
 
 **Leader Key:** `<Space>` (spacebar)
 
-### 1. Essential Modal Editing
+### 1. Agent Co-Editing & OSC 52 Clipboard
 
-#### Switching Modes
+| **Key** | **Mode** | **Action** |
+| ------- | -------- | ---------- |
+| Mouse drag release | Visual | Auto-yank selection to system clipboard via OSC 52 while preserving visual selection |
 
-| **Key(s)**          | **Action**                  | **Mode** |
-| ------------------- | --------------------------- | -------- |
-| `i`                 | **I**nsert before cursor    | Insert   |
-| `a`                 | **A**ppend after cursor     | Insert   |
-| `I`                 | Insert at beginning of line | Insert   |
-| `A`                 | Append at end of line       | Insert   |
-| `o`                 | **O**pen line below         | Insert   |
-| `O`                 | **O**pen line above         | Insert   |
-| `v`                 | Character-wise **V**isual   | Visual   |
-| `V`                 | Line-wise **V**isual        | Visual   |
-| `Ctrl+v`            | Block-wise **V**isual       | Visual   |
-| `<Esc>` or `Ctrl+[` | Return to Normal mode       | Normal   |
+*(Note: `autoread` + `checktime` automatically reload files modified by agents, and autosave checks disk mtime so stale buffers never overwrite external agent edits.)*
 
-#### Navigation (Normal Mode)
+### 2. Essential Modal Editing
 
-| **Key**           | **Action**                             |
-| ----------------- | -------------------------------------- |
-| `h`/`l`           | Move left/right                        |
-| `j`/`k`           | Move down/up (display lines with wrap) |
-| `0`/`$`           | Start/end of line (wrapped line aware) |
-| `^`               | First non-blank character              |
-| `w`/`b`           | Next/previous word                     |
-| `e`/`ge`          | Next/previous word end                 |
-| `gg`/`G`          | First/last line                        |
-| `{number}G`       | Go to line {number}                    |
-| `Ctrl+d`/`Ctrl+u` | Half page down/up (centered)           |
-| `H`               | Top of screen                          |
-| `M`               | Middle of screen                       |
-| `L`               | Bottom of screen                       |
+| **Key(s)** | **Action** |
+| ---------- | ---------- |
+| `i` / `a` / `o` / `O` | Insert before / append after / open line below / above |
+| `v` / `V` / `Ctrl+v` | Character / line / block Visual mode |
+| `Ctrl+d` / `Ctrl+u` | Half page down / up (cursor centered) |
+| `n` / `N` | Next / previous search match (centered) |
+| `J` / `K` (Visual) | Move selected lines down / up |
+| `<Space>p` (Visual) | Paste without overwriting yank register |
+| `diw` / `ci"` / `yi(` / `di{` | Common text object edits |
 
-#### Editing
+### 3. File & Project Navigation
 
-The core idea is **`operator + motion`**. For example, `d` (delete) is an operator and `w` (word) is a motion. `dw` means "delete word".
+| **Key** | **Action** |
+| ------- | ---------- |
+| `<Space>ff` / `fg` | Telescope Find Files / Live Grep |
+| `<Space>fb` / `fr` / `fs` / `fw` | Buffers / Recent files / Symbols / Word under cursor |
+| `<Space>e` | Toggle Neo-tree file explorer |
+| `<Space>sr` | Search & Replace (Spectre) |
 
-##### Basic Editing
+### 4. Windows, Buffers & Code Intelligence (LSP)
 
-| **Operator** | **Action**         | **Example(s)**                                                             |
-| ------------ | ------------------ | -------------------------------------------------------------------------- |
-| `x`          | Delete character   |                                                                            |
-| `d`          | **D**elete         | `dd` (delete line), `dw` (delete word), `d$` (delete to end of line)       |
-| `c`          | **C**hange         | `cc` (change line), `cw` (change word) — _deletes and enters Insert mode._ |
-| `y`          | **Y**ank (Copy)    | `yy` (yank line), `yw` (yank word)                                         |
-| `p`          | **P**aste          | Paste after the cursor.                                                    |
-| `P`          | **P**aste          | Paste before the cursor.                                                   |
-| `u`          | **U**ndo           | Undo the last action.                                                      |
-| `Ctrl+r`     | **R**edo           | Redo the last undone action.                                               |
-| `.`          | Repeat last change |                                                                            |
+| **Key** | **Action** |
+| ------- | ---------- |
+| `Ctrl+h/j/k/l` | Navigate Neovim splits |
+| `Shift+h` / `Shift+l` | Previous / next buffer |
+| `<Space>sv` / `sh` / `se` / `sx` | Vertical split / horizontal split / equalize / close |
+| `<Space>bd` / `wq` / `qq` | Delete buffer / save & quit all / force quit all |
+| `gd` / `gD` / `gi` / `gr` / `K` | Definition / Declaration / Implementation / References / Hover docs |
+| `<Space>rn` / `ca` / `F` | Rename symbol / Code actions / Format file |
+| `[d` / `]d` / `<Space>d` | Previous / next diagnostic / Show diagnostic float |
 
-##### Text Objects (Use with d, c, y, v)
+### 5. Git & Diffview
 
-| **Object**   | **Meaning**               | **Example**                     |
-| ------------ | ------------------------- | ------------------------------- |
-| `iw`         | Inside word               | `diw` = delete word             |
-| `aw`         | Around word (with spaces) | `caw` = change word + spaces    |
-| `i"`         | Inside quotes             | `ci"` = change inside quotes    |
-| `a"`         | Around quotes             | `da"` = delete with quotes      |
-| `i(` or `ib` | Inside parentheses        | `yi(` = yank inside parens      |
-| `i{` or `iB` | Inside braces             | `di{` = delete inside braces    |
-| `it`         | Inside tags               | `cit` = change inside HTML tags |
+| **Key** | **Action** |
+| ------- | ---------- |
+| `<Space>gp` | PR Review Mode (`:DiffviewOpen origin/HEAD...HEAD --imply-local`) |
+| `<Space>gh` / `gH` | Current file history / branch commit walkthrough |
+| `<Space>gm` / `gc` | Open 3-way merge & working-tree diff / close Diffview |
+| `<Space>gg` | Git commit graph (`vim-flog`) |
 
-##### Search
+### 6. Debugging (DAP — Go `delve` & C/C++/Rust `codelldb`)
 
-| **Key**    | **Action**                          |
-| ---------- | ----------------------------------- |
-| `/pattern` | Search forward                      |
-| `?pattern` | Search backward                     |
-| `n`        | Next match (centered\*)             |
-| `N`        | Previous match (centered\*)         |
-| `*`        | Search word under cursor            |
-| `#`        | Search word under cursor (backward) |
+| **Key** | **Action** |
+| ------- | ---------- |
+| `<Space>db` / `dc` / `dl` | Toggle breakpoint / Continue / Launch last |
+| `<Space>dj` / `dk` / `do` | Step over / Step into / Step out |
+| `<Space>dr` / `dq` | Open REPL / Terminate session |
 
-### 2. File & Project Navigation
+---
 
-#### Telescope (Fuzzy Finding)
-
-| **Key**     | **Action**                 |
-| ----------- | -------------------------- |
-| `<Space>ff` | **F**ind **F**iles         |
-| `<Space>fg` | **F**ind with **G**rep     |
-| `<Space>fb` | **F**ind **B**uffers       |
-| `<Space>fr` | **F**ind **R**ecent files  |
-| `<Space>fs` | **F**ind **S**ymbols       |
-| `<Space>fw` | Find **W**ord under cursor |
-| `<Space>/`  | Search in current buffer   |
-
-#### Neo-Tree
-
-| **Key**    | **Action**           |
-| ---------- | -------------------- |
-| `<Space>e` | Toggle file explorer |
-
-### 3. Window & Buffer Management
-
-| **Key**             | **Action**           |
-| ------------------- | -------------------- |
-| `Ctrl+h/j/k/l`      | Navigate windows     |
-| `<Tab>` / `<S-Tab>` | Next/previous buffer |
-| `<Space>bd`         | Delete buffer        |
-| `<Space>wq`         | Save and quit all    |
-| `<Space>qq`         | Force quit all       |
-
-### 4. Code Intelligence (LSP)
-
-| **Key**     | **Action**                   |
-| ----------- | ---------------------------- |
-| `K`         | Show documentation           |
-| `gd`        | **G**o to **D**efinition     |
-| `gD`        | **G**o to **D**eclaration    |
-| `gi`        | **G**o to **I**mplementation |
-| `gr`        | **G**o to **R**eferences     |
-| `<Space>rn` | **R**e**n**ame symbol        |
-| `<Space>ca` | **C**ode **A**ctions         |
-| `<Space>d`  | Show **d**iagnostics         |
-| `[d`/`]d`   | Previous/next diagnostic     |
-| `<Space>F`  | **F**ormat file              |
-
-### 5. Git Integration
-
-| **Key**     | **Action**               |
-| ----------- | ------------------------ |
-| `<Space>gg` | Git graph (Flog/LazyGit) |
-| `<Space>gc` | Git commits              |
-| `<Space>gb` | Git branches             |
-
-### 6. Search & Replace
-
-| **Key**         | **Action**                 |
-| --------------- | -------------------------- |
-| `<Space>sr`     | Search & Replace (Spectre) |
-| `<Space>sw`     | Search word under cursor   |
-| `/pattern`      | Search in file             |
-| `:%s/old/new/g` | Replace all in file        |
-
-### 7. Terminal
-
-| **Key**     | **Action**                  |
-| ----------- | --------------------------- |
-| `<Space>tt` | Toggle terminal             |
-| `<Space>tv` | Split terminal vertically   |
-| `<Space>th` | Split terminal horizontally |
-
-### 8. Debugging (DAP)
-
-| **Key**         | **Action**         |
-| --------------- | ------------------ |
-| `<Space>dc`     | Continue           |
-| `<Space>db`     | Toggle breakpoint  |
-| `<Space>dj/k/o` | Step over/into/out |
-
-## Common Workflows
-
-### Session Management
-
-1. `tmux new -s project` - Start project session
-2. Work across multiple windows/panes
-3. `Ctrl+a d` - Detach when done
-4. `tmux attach -t project` - Resume later
-
-### File Navigation
-
-1. `Space ff` - Find files quickly
-2. `Space fg` - Search project text
-3. `Space e` - Browse file tree
-
-### Code Editing Flow
-
-1. `gd` - Jump to definition
-2. Make changes
-3. `Space F` - Format code
-4. `Space ca` - Apply quick fixes
-5. Files auto-save on buffer switch
-
-### Multi-Pane Development
-
-1. `Ctrl+a |` - Split for side-by-side files
-2. `Alt+←/→` - Switch between panes
-3. `Ctrl+a z` - Zoom pane for focus
-4. `Space tt` - Toggle terminal in NeoVim
-
-### Window Organization
-
-```
-Window 1: Main code (NeoVim)
-Window 2: Tests (NeoVim)
-Window 3: Terminal/logs
-Window 4: Documentation
-```
-
-Switch with `Alt+H/L` or `Ctrl+a 1-4`
-
-### Search & Replace Across Project
-
-1. `Space sr` - Open Spectre
-2. Enter search/replace patterns
-3. Preview changes
-4. Apply to all files
-
-## Tips for Productivity
-
-### Tmux Best Practices
-
-- Name sessions by project: `tmux new -s api`
-- Use windows for major contexts (code/test/docs)
-- Use panes for related files
-- Enable mouse for quick selection/resize
-
-### NeoVim Efficiency
-
-- Master text objects: `di(` faster than selecting
-- Use counts: `3dd` deletes 3 lines
-- Leverage dot repeat: `.`
-- Let auto-save handle file writing
-
-### Combined Power Moves
-
-- Tmux for project organization
-- NeoVim for code editing
-- Terminal pane for git/commands
-- Multiple windows for different concerns
-
-### Quick Reference Card
-
-**Most Used Daily:**
-
-- **Tmux:** `Ctrl+a c` (new window), `Alt+H/L` (switch), `Ctrl+a |/-` (split)
-- **Navigate:** `Space ff` (files), `gd` (definition), `K` (docs)
-- **Edit:** `Space F` (format), `Space ca` (actions), `Space rn` (rename)
-- **Git:** `Space gg` (LazyGit)
-
-## Essential Commands
-
-### Tmux Commands
+## Essential CLI & Shell Utilities
 
 ```bash
-tmux ls                    # List sessions
-tmux kill-session -t name  # Kill session
-tmux kill-server          # Kill all sessions
+spidey restore             # Recreate saved Tmux topology & attach (use -d to stay detached)
+spidey snapshot            # Snapshot current Tmux sessions/windows to web.json
+nu                         # Launch Nushell secondary REPL for JSON/log tables
+herdr --default-config     # Inspect all available Herdr config.toml options
+git dft-pr                 # Structural AST diff (difftastic) of current PR
 ```
-
-### NeoVim Commands
-
-```vim
-:Mason          # Manage LSP servers
-:Lazy           # Manage plugins
-:checkhealth    # Check setup
-:wqa            # Save and quit all
-```
-
-### Shell Integration
-
-- The custom ZSH theme shows git status
-- Alacritty provides GPU acceleration
-- Together: Fast, visual, productive environment

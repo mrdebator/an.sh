@@ -1,98 +1,85 @@
-# an.sh - Dotfiles & Development Environment
+# an.sh - Agent-Native Dotfiles & Development Environment (v2 "Spidey Edition")
 
 **Author**: Ansh ([@mrdebator](https://github.com/mrdebator))
 **Website**: [anshc.me](https://anshc.me)
-**Last Updated**: March 2026
 
 > A professor once joked that my name is technically the 'an' shell, hence the repository name.
 
-This repository contains my dotfiles and automated setup scripts. The environment uses Neovim, Tmux, Zsh, and Alacritty, and is configured for systems programming, debugging, and AI-assisted development.
+This repository contains my dotfiles, zero-telemetry agent tooling, and automated setup scripts across personal workstations (`--personal`) and work/remote SSH environments (`--work`).
 
 ## Features
 
-* **GNU Stow Architecture:** Configuration files are organized into packages and symlinked via GNU Stow. Supports `--personal` and `--work` profiles.
-* **Zsh Environment:** Uses the `gitstatus` daemon to parse Git repositories asynchronously. Includes support for an untracked `~/.zshrc.local` file for machine-specific aliases and environment variables without causing merge conflicts.
-* **Neovim (lazy.nvim):**
-  * Auto-installs LSPs, formatters, and debug adapters via Mason.
-  * Lazy-loaded Treesitter parsing to optimize startup time and avoid race conditions.
-  * Debug Adapter Protocol (DAP) integration for Go (`delve`) and C/C++/Rust (`codelldb`) with automatic `.vscode/launch.json` discovery.
-  * Git merge conflict resolution via `diffview.nvim`.
-* **Tmux & Terminal:** Catppuccin Mocha theme applied consistently across Tmux, Alacritty, and the Neovim UI.
-* **AI Integration:** Automated setup and updates for the Antigravity CLI (`agy`).
-* **Container Sandboxing:** Automated installation and Docker configuration for gVisor (`runsc`) on personal Linux environments.
-
-## Limitations
-
-* **Platform Constraints:** Certain installation tasks (e.g., Google Chrome, Docker) are only fully implemented for macOS (via Homebrew) and Fedora (via DNF). Other Linux distributions may fallback to AppImages or require manual installation.
-* **gVisor Sandboxing:** The gVisor (`runsc`) security runtime is only conditionally configured for Linux systems under the `--personal` profile.
+* **GNU Stow Architecture (`--personal` & `--work`)**: Packages are organized cleanly and symlinked via GNU Stow (`--no-folding` for `scripts` and `antigravity` so `~/.local/bin` and `~/.gemini/config/plugins` stay real directories). Core terminal & CLI packages (`alacritty`, `nvim`, `tmux`, `zsh`, `git`, Nerd Fonts, `spidey`) are shared across both profiles, while `--work` skips consumer desktop/streaming apps and relies strictly on the system package manager + local Go build.
+* **Symmetric Split-Multiplexer Setup (Identical `Ctrl+a` Keybindings)**:
+  * **Desktop (`--personal`)**: Air-gapped **Herdr** (`version_check = false`, `manifest_check = false`) with a scrollable vertical `Workspaces -> Tabs` sidebar (`Ctrl+a b` hides it cleanly), native `antigravity-cli` session tracking/resume, and built-in drag-to-copy + centered clipboard toast.
+  * **Headless / SSH (`--work` & universal fallback)**: Compact **Tmux** paired with **`spidey`** (`cmd/spidey`), a zero-dependency, zero-network static Go binary (`CGO_ENABLED=0`) that tracks Antigravity CLI conversation IDs via native lifecycle hooks, provides `Ctrl+a Space` semantic `fzf` switching, and lazily runs `--resume <id>` on window focus after reboots. Set `SPIDEY_AGENT_CMD` in `~/.zshrc.local` to customize the CLI command on any machine.
+* **Zero-Script OSC 52 Copy-on-Select**: Unified across Alacritty (`save_to_clipboard` + `osc52` + Catppuccin Mocha), Herdr, Tmux (`load-buffer -w` for local terminals and OSC 52-capable SSH terminals), and Neovim 0.10+ OSC 52 + visual `<LeftRelease>` copy.
+* **Zsh & Large-Repo Prompt**: Custom `mrdebator.zsh-theme` combining O(1) `jj log --ignore-working-copy` with a 2-stage instant-branch + cached async `gitstatus` pipeline (so huge monorepos never stall or hide the Git branch). Includes `zoxide`, secondary `nushell` (`nu`), `wt <name>` worktree/workspace creation, and `~/.zshrc.local` overrides.
+* **3-Gear Terminal PR & Diff Stack**:
+  1. **`delta`** (Catppuccin Mocha hex palette via native XDG `~/.config/git/config` so `~/.gitconfig` identity is never overwritten) + **`difftastic`** (`git dft`, `git dft-pr`) for Tree-sitter AST structural diffs.
+  2. **Neovim PR Review Mode** (`<leader>gp` / `pr-diff`) via `diffview.nvim` (`origin/HEAD...HEAD --imply-local` with full LSP inside diffs).
+  3. **`gh-dash`** (`Ctrl+a g` / `prd`) for terminal GitHub PR triage.
+* **Agent-Safe Neovim Co-Editing**: `focus-events on` + `autoread` + disk-mtime autosave guard prevent stale buffers from clobbering adjacent agent edits, paired with native OSC 52 mouse-drag clipboard copy.
+* **Container Sandboxing & Headless Streaming (`--personal`)**: Automated gVisor (`runsc`) setup on Linux and on-demand BetterDisplay + Sunshine + Moonlight (`remote-gui`) for macOS.
 
 ## Prerequisites
 
 * Unix-based OS (macOS, Fedora/RHEL, Debian/Ubuntu)
-* Git
-* A Nerd Font (e.g., JetBrainsMono Nerd Font)
-* `gcc` (installed automatically on Linux)
+* Git, Go (for compiling `cmd/spidey`), GNU Stow
+* A Nerd Font for terminal glyphs (JetBrainsMono Nerd Font installed automatically)
 
 ## Installation
 
 ### Automated Setup
 
-The `setup.sh` script installs dependencies and configures the environment based on the specified profile.
-
 ```bash
 git clone https://github.com/mrdebator/an.sh.git ~/an.sh
 cd ~/an.sh
 
-# Install default profile (--personal)
+# Desktop workstation (macOS / Fedora: Herdr, Alacritty, Antigravity, GUI stack)
 ./setup.sh --personal
+
+# Work / remote SSH environment (system package manager + Tmux + static Go spidey, no consumer desktop apps)
+./setup.sh --work
 ```
 
-To install or update a specific component without running the entire suite:
+Install or rebuild a single component:
 
 ```bash
-./setup.sh --target nvim
+./setup.sh --target spidey
+./setup.sh --target herdr
+./setup.sh --target neovim
 ./setup.sh --target zsh
-./setup.sh --target gvisor
 ./setup.sh --target antigravity
-```
-
-### Manual Installation
-
-To bypass the setup script, ensure `stow` is installed and run:
-
-```bash
-cd ~/an.sh
-stow alacritty nvim tmux zsh
-stow -t ~/.oh-my-zsh oh-my-zsh
 ```
 
 ## Essential Key Bindings
 
-| Context | Key | Action |
+| Context | Key / Command | Action |
 | --- | --- | --- |
-| **Neovim (Core)** | `Space ff` / `fg` | Find files / Live grep (Telescope) |
-|  | `gd` / `K` | Go to definition / Hover docs (LSP) |
-|  | `Space e` | Toggle Neo-tree explorer |
-| **Neovim (Git)** | `Space gm` | Open 3-way Merge Editor (Diffview) |
-|  | `:diffg 1` / `3` | Accept "Ours" (Left) / "Theirs" (Right) |
-| **Neovim (Debug)** | `Space db` / `dc` | Toggle Breakpoint / Launch Debugger |
-|  | `Space dj/k/o` | Step Over / Step Into / Step Out |
-|  | `Space dr` / `dq` | Open REPL / Terminate Session |
-| **Tmux** | `Ctrl+a |` / `-` | Vertical / Horizontal split pane |
-|  | `Alt+←→↑↓` | Navigate panes (No prefix) |
+| **Herdr & Tmux** | `Ctrl+a \|` / `-` | Vertical / horizontal split in current directory |
+| | `Alt+←→↑↓` / `Alt+Shift+H/L` | Navigate panes / cycle tabs or windows |
+| | `Ctrl+a e` / `Ctrl+a g` | Toggle 50/50 vertical Neovim split / open `gh-dash` PR popup |
+| **Herdr (`--personal`)** | `Ctrl+a b` | Toggle scrollable vertical sidebar (`hidden` when collapsed) |
+| **Tmux (`--work`)** | `Ctrl+a Space` | Open `spidey` semantic workstream & history `fzf` palette |
+| **Neovim (PR & Git)** | `Space gp` | Open PR Review Mode (`origin/HEAD...HEAD --imply-local`) |
+| | `Space gh` / `gH` | Current file history / branch commit walkthrough |
+| | `Space gm` / `gc` / `gg` | Merge editor / close Diffview / `vim-flog` git graph |
+| **Neovim (Core)** | `Space ff` / `fg` / `e` | Find files / Live grep (Telescope) / Neo-tree |
+| | `gd` / `K` / `Space db` | Go to definition / Hover docs / Toggle DAP breakpoint |
+| **Shell** | `ws` / `sw` / `wt <name>` | Launch `spidey` / create isolated worktree or `jj` workspace |
+| | `pr-diff` / `prd` / `dft` | PR Diffview / `gh-dash` / `difftastic` AST diff |
+
+See [cheatsheet.md](cheatsheet.md) for the full command reference.
 
 ## Maintenance
-
-To update your environment to the latest commits:
 
 ```bash
 cd ~/an.sh
 git pull --rebase
-./setup.sh --target all
+./setup.sh --personal   # or --work
 ```
-
-*Note: Neovim plugins are locked via `lazy-lock.json` to ensure reproducible environments. Update them from within Neovim using `:Lazy update`.*
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE]() file for details.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
