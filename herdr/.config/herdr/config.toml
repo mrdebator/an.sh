@@ -1,0 +1,60 @@
+# Herdr configuration for an.sh (--personal)
+# Air-gapped (zero outbound checks) + 1:1 keybinding parity with tmux.conf
+# Verified against `herdr 0.9.5 --default-config`
+
+[theme]
+name = "catppuccin"
+
+[terminal]
+new_cwd = "follow"
+
+[update]
+version_check = false
+manifest_check = false
+
+[ui]
+# Scrollable vertical Workspaces -> Tabs sidebar; collapses completely hidden
+# via `Ctrl+a b` when you want full-width side-by-side coding.
+sidebar_collapsed_mode = "hidden"
+copy_on_select = true
+prompt_new_tab_name = true
+pane_outer_borders = false
+
+[ui.toast.clipboard]
+enabled = true
+position = "bottom-center"
+
+[session]
+resume_agents_on_restore = true
+
+[keys]
+# 1:1 parity with tmux/.config/tmux/tmux.conf
+prefix = "ctrl+a"
+split_vertical = "prefix+|"
+split_horizontal = "prefix+minus"
+focus_pane_left = "alt+left"
+focus_pane_right = "alt+right"
+focus_pane_up = "alt+up"
+focus_pane_down = "alt+down"
+previous_tab = "alt+shift+h"
+next_tab = "alt+shift+l"
+toggle_sidebar = "prefix+b"
+new_tab = "prefix+c"
+close_pane = "prefix+x"
+zoom = "prefix+z"
+# Unbind default prefix+e (edit_scrollback) so Ctrl+a e opens Neovim like Tmux
+edit_scrollback = ""
+
+# Ctrl+a e: Open a side-by-side Neovim pane in the current workstream directory
+[[keys.command]]
+key = "prefix+e"
+type = "pane"
+command = "nvim"
+
+# Ctrl+a g: Open gh-dash PR dashboard in a 90% modal popup
+[[keys.command]]
+key = "prefix+g"
+type = "popup"
+command = "gh dash"
+width = "90%"
+height = "90%"
