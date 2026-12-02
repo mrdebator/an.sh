@@ -20,6 +20,11 @@ map("v", "K", ":m '<-2<CR>gv=gv", opts)
 -- Better paste: paste without losing the text in the paste register
 map("x", "<leader>p", [["_dP]], opts)
 
+-- Copy-on-select via mouse drag in Visual mode (yanks to + / OSC 52 and keeps selection active)
+map("x", "<LeftRelease>", function()
+	vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<LeftRelease>"+ygv', true, false, true), "n", false)
+end, { noremap = true, silent = true, desc = "Copy mouse selection to clipboard (OSC 52)" })
+
 -- WRAPPED LINE NAVIGATION --
 
 -- When text is wrapped, j and k move by display lines, not actual lines
@@ -57,9 +62,6 @@ map("n", "<leader>bd", ":bdelete<CR>", opts)
 -- Quick Quit Shortcuts
 map("n", "<leader>wq", ":wqa<CR>", { desc = "Save and quit all" })
 map("n", "<leader>qq", ":qa!<CR>", { desc = "Force quit all" })
-
--- Lazygit toggle
-map("n", "<leader>gg", "<cmd>LazyGit<cr>", opts)
 
 -- Window splitting
 map("n", "<leader>sv", "<C-w>v", { desc = "Split window vertically" })

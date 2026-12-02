@@ -40,8 +40,13 @@ opt.showbreak = "  ↪ " -- Show a symbol on wrapped lines
 
 -- Behavior
 opt.clipboard:append("unnamedplus") -- sync with system clipboard
+-- Auto-enable Neovim 0.10+ built-in OSC 52 clipboard over SSH or headless Linux
+if vim.env.SSH_TTY ~= nil or (vim.fn.has("mac") == 0 and vim.env.DISPLAY == nil and vim.env.WAYLAND_DISPLAY == nil) then
+	vim.g.clipboard = "osc52"
+end
 opt.swapfile = false -- disable swap files
 opt.backup = false -- disable backup files
+opt.autoread = true -- reload files modified externally by agents
 opt.hidden = true -- switch between files without saving current file
 opt.mouse = "a" -- Enable mouse support for all modes
 

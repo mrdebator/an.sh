@@ -1,7 +1,7 @@
 -- This is the main entry point for the Neovim configuration.
 -- It's responsible for loading all other modules of the config.
 
--- 1. Load core editor settings (options, keymaps)
+-- 1. Load core editor settings (options, keymaps, autocmds)
 require("core.options")
 require("core.keymaps")
 require("core.autocmds")

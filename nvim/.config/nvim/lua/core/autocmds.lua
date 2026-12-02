@@ -5,22 +5,72 @@ local autocmd = vim.api.nvim_create_autocmd
 
 -- Define the autocommand group
 local autosave_group = augroup("AutoSaveGroup", { clear = true })
+local uv = vim.uv or vim.loop
 
--- The autosave logic
-local autosave = function()
-	-- Check if the buffer is modifiable, not read-only, and has a name
-	if vim.bo.modified and not vim.bo.readonly and vim.fn.expand("%") ~= "" then
-		vim.cmd("silent! write")
+local function get_disk_mtime(path)
+	if not path or path == "" then
+		return nil
 	end
+	local stat = uv.fs_stat(path)
+	if not stat or not stat.mtime then
+		return nil
+	end
+	return stat.mtime.sec * 1e9 + (stat.mtime.nsec or 0)
+end
+
+-- Record disk mtime whenever a buffer is read or written so autosave never
+-- silently clobbers edits made externally by a CLI coding agent.
+autocmd({ "BufReadPost", "BufWritePost" }, {
+	group = autosave_group,
+	pattern = "*",
+	callback = function(args)
+		local path = vim.api.nvim_buf_get_name(args.buf)
+		vim.b[args.buf].spidey_disk_mtime = get_disk_mtime(path)
+	end,
+})
+
+-- Auto-reload buffers modified externally by adjacent agent panes
+autocmd({ "FocusGained", "BufEnter", "CursorHold", "CursorHoldI" }, {
+	group = augroup("AgentAutoReload", { clear = true }),
+	pattern = "*",
+	callback = function()
+		if vim.fn.mode() ~= "c" and vim.bo.buftype == "" then
+			vim.cmd("silent! checktime")
+		end
+	end,
+})
+
+-- The autosave logic (guarded against external agent edits)
+local autosave = function(args)
+	local bufnr = args.buf
+	if not vim.bo[bufnr].modified or vim.bo[bufnr].readonly or vim.bo[bufnr].buftype ~= "" then
+		return
+	end
+	local path = vim.api.nvim_buf_get_name(bufnr)
+	if path == "" then
+		return
+	end
+
+	local recorded = vim.b[bufnr].spidey_disk_mtime
+	local current = get_disk_mtime(path)
+	if recorded and current and current > recorded then
+		vim.notify(
+			"Skipped autosave: '" .. vim.fn.fnamemodify(path, ":t") .. "' changed on disk (external edit)",
+			vim.log.levels.WARN
+		)
+		vim.cmd("silent! checktime")
+		return
+	end
+
+	vim.cmd("silent! write")
+	vim.b[bufnr].spidey_disk_mtime = get_disk_mtime(path)
 end
 
 -- Create the autocommands
 autocmd({
 	-- Events that trigger a save
 	"BufLeave", -- When you leave a buffer (switch files)
-	"FocusLost", -- When you leave NeoVim (switch applications)
-	-- "CursorHold",   -- After not moving your cursor in Normal mode
-	-- "CursorHoldI",  -- After not typing in Insert mode
+	"FocusLost", -- When you leave NeoVim (switch panes/applications)
 }, {
 	group = autosave_group,
 	pattern = "*", -- Apply to all file types
