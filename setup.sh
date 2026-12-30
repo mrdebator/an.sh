@@ -161,7 +161,7 @@ if [[ "$TARGET" == "all" ]]; then
         stow_package "oh-my-zsh" "$HOME/.oh-my-zsh"
     fi
 
-    # Stow with --no-folding so ~/.local/bin and ~/.gemini/config/plugins remain real dirs
+    # Stow with --no-folding so ~/.local/bin and ~/.gemini/config subdirs remain real dirs
     stow_package "scripts" "$HOME" "--no-folding"
     if [[ -d "$SCRIPT_DIR/antigravity" ]]; then
         stow_package "antigravity" "$HOME" "--no-folding"

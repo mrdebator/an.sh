@@ -344,31 +344,38 @@ task_gvisor() {
 }
 
 task_antigravity() {
-    log_info "Checking Antigravity CLI..."
-
-    if command -v agy &>/dev/null; then
-        log_info "Antigravity CLI is already installed. Checking for updates..."
-        agy update || log_warning "Failed to update Antigravity CLI"
-        return 0
-    fi
-
-    log_info "Installing Antigravity CLI..."
-    if command -v curl &>/dev/null; then
-        curl -fsSL https://antigravity.google/cli/install.sh | bash || {
-            log_error "Failed to install Antigravity CLI"
-            return 0
-        }
-    elif command -v wget &>/dev/null; then
-        wget -qO- https://antigravity.google/cli/install.sh | bash || {
-            log_error "Failed to install Antigravity CLI"
-            return 0
-        }
+    if [[ "${PROFILE:-personal}" == "work" ]]; then
+        log_info "Skipping Antigravity CLI installation (--work profile)."
     else
-        log_error "Neither curl nor wget found. Cannot install Antigravity CLI."
-        return 1
+        log_info "Checking Antigravity CLI..."
+
+        if command -v agy &>/dev/null; then
+            log_info "Antigravity CLI is already installed. Checking for updates..."
+            agy update || log_warning "Failed to update Antigravity CLI"
+        else
+            log_info "Installing Antigravity CLI..."
+            if command -v curl &>/dev/null; then
+                curl -fsSL https://antigravity.google/cli/install.sh | bash || {
+                    log_error "Failed to install Antigravity CLI"
+                    return 0
+                }
+            elif command -v wget &>/dev/null; then
+                wget -qO- https://antigravity.google/cli/install.sh | bash || {
+                    log_error "Failed to install Antigravity CLI"
+                    return 0
+                }
+            else
+                log_error "Neither curl nor wget found. Cannot install Antigravity CLI."
+                return 1
+            fi
+
+            log_success "Antigravity CLI setup complete."
+        fi
     fi
 
-    log_success "Antigravity CLI setup complete."
+    if type stow_package &>/dev/null; then
+        stow_package "antigravity" "$HOME" "--no-folding"
+    fi
 }
 
 task_go() { sys_install "go" "golang"; }
