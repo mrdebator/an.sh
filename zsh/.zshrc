@@ -130,37 +130,11 @@ wt() {
     fi
 }
 
-# ws / sw: semantic Tmux workstream switcher via spidey
-ws() {
-    if ! command -v spidey &>/dev/null; then
-        echo "spidey binary not found. Run './setup.sh --target spidey'." >&2
-        return 1
-    fi
-    if [[ -n "$TMUX" ]]; then
-        spidey switch "$@"
-    else
-        spidey attach "$@"
-    fi
-}
-alias sw='ws'
-
-# pr-diff [base]: open Neovim Diffview in PR Review Mode against upstream default branch
-pr-diff() {
-    local base="${1:-}"
-    if [[ -z "$base" ]]; then
-        base=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/@@')
-        if [[ -z "$base" ]]; then
-            if git rev-parse --verify origin/main &>/dev/null; then
-                base="origin/main"
-            elif git rev-parse --verify origin/master &>/dev/null; then
-                base="origin/master"
-            else
-                base="HEAD~1"
-            fi
-        fi
-    fi
-    nvim +"DiffviewOpen ${base}...HEAD --imply-local"
-}
+# Neovim Diffview Shortcuts (`diff-<Tab>` to list; raw `nvim '+...'` commands work on any machine)
+# - Foreign plain-Git uncommitted: nvim '+DiffviewOpen' (in colocated jj, once @ snapshots WIP into HEAD, @- is HEAD~1)
+alias diff-unstaged='if jj log --ignore-working-copy -r "@ & ~empty() & ~bookmarks()" --no-graph -T "1" 2>/dev/null | grep -q 1; then nvim "+DiffviewOpen HEAD~1"; else nvim "+DiffviewOpen"; fi'
+alias diff-commit="nvim '+DiffviewOpen HEAD^! --imply-local'"
+alias diff-pr='nvim "+DiffviewOpen $(git merge-base HEAD origin/HEAD 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD origin/master 2>/dev/null || echo HEAD~1)"'
 
 # Load optional machine-local spidey config before local overrides
 if [[ -f "$HOME/.config/spidey/config.env" ]]; then

@@ -10,7 +10,6 @@
 | ----------------- | ---------- | --------------- |
 | `Ctrl+a b` | Toggle scrollable vertical `Workspaces -> Tabs` sidebar (`hidden` when collapsed) | Herdr (`--personal`) |
 | `Ctrl+a Space` | Open `spidey` `fzf` Workstream & Agent History palette (`Enter` jump/resume, `Ctrl-r` rename & lock, `Ctrl-n` new workstream, `Ctrl-b` bind conversation) | Tmux (`--work`) |
-| `ws` / `sw` | Launch `spidey` switcher (auto-restores saved sessions lazily if outside Tmux) | Shell |
 | `wt <name>` | Create & `cd` into isolated `git worktree` (or `jj workspace`) for parallel agent work | Shell |
 | `Ctrl+a e` | Toggle/focus 50/50 vertical Neovim split alongside active agent pane | Herdr & Tmux |
 | `Ctrl+a g` | Open `gh-dash` GitHub PR dashboard in centered popup | Herdr & Tmux |
@@ -37,7 +36,7 @@
 | -------- | ----------------- | ---------- |
 | **Gear 1a (Line Diffs)** | `git diff` / `jj diff` | Catppuccin Mocha side-by-side diffs via `delta` (`n`/`N` jump files) |
 | **Gear 1b (AST Diffs)** | `dft` / `git dft` / `git dft-pr` | Tree-sitter structural diffs via `difftastic` (ignores refactor/indent noise) |
-| **Gear 2 (Multi-File PR)** | `pr-diff` or Neovim `<Space>gp` | `:DiffviewOpen origin/HEAD...HEAD --imply-local` (file tree + live LSP inside diffs) |
+| **Gear 2 (Neovim Diffview)** | `diff-unstaged` / `diff-commit` / `diff-pr` (or `<Space>gp`) | Uncommitted WIP / last commit (`HEAD^!`) / full PR diff vs. `origin` with live LSP |
 | **Gear 3 (GitHub PR TUI)** | `prd` or `Ctrl+a g` | Browse open PRs, CI status, and approvals in `gh-dash` |
 
 ---

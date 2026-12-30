@@ -17,7 +17,7 @@ This repository contains my dotfiles, zero-telemetry agent tooling, and automate
 * **Zsh & Large-Repo Prompt**: Custom `mrdebator.zsh-theme` combining O(1) `jj log --ignore-working-copy` with a 2-stage instant-branch + cached async `gitstatus` pipeline (so huge monorepos never stall or hide the Git branch). Includes `zoxide`, secondary `nushell` (`nu`), `wt <name>` worktree/workspace creation, and `~/.zshrc.local` overrides.
 * **3-Gear Terminal PR & Diff Stack**:
   1. **`delta`** (Catppuccin Mocha hex palette via native XDG `~/.config/git/config` so `~/.gitconfig` identity is never overwritten) + **`difftastic`** (`git dft`, `git dft-pr`) for Tree-sitter AST structural diffs.
-  2. **Neovim PR Review Mode** (`<leader>gp` / `pr-diff`) via `diffview.nvim` (`origin/HEAD...HEAD --imply-local` with full LSP inside diffs).
+  2. **Neovim Diffview Suite** (`diff-unstaged`, `diff-commit`, `diff-pr` / `<leader>gp`) via `diffview.nvim` with full LSP inside diffs.
   3. **`gh-dash`** (`Ctrl+a g` / `prd`) for terminal GitHub PR triage.
 * **Agent-Safe Neovim Co-Editing**: `focus-events on` + `autoread` + disk-mtime autosave guard prevent stale buffers from clobbering adjacent agent edits, paired with native OSC 52 mouse-drag clipboard copy.
 * **Container Sandboxing & Headless Streaming (`--personal`)**: Automated gVisor (`runsc`) setup on Linux and on-demand BetterDisplay + Sunshine + Moonlight (`remote-gui`) for macOS.
@@ -67,8 +67,9 @@ Install or rebuild a single component:
 | | `Space gm` / `gc` / `gg` | Merge editor / close Diffview / `vim-flog` git graph |
 | **Neovim (Core)** | `Space ff` / `fg` / `e` | Find files / Live grep (Telescope) / Neo-tree |
 | | `gd` / `K` / `Space db` | Go to definition / Hover docs / Toggle DAP breakpoint |
-| **Shell** | `ws` / `sw` / `wt <name>` | Launch `spidey` / create isolated worktree or `jj` workspace |
-| | `pr-diff` / `prd` / `dft` | PR Diffview / `gh-dash` / `difftastic` AST diff |
+| **Shell** | `wt <name>` | Create isolated git worktree or `jj` workspace |
+| | `diff-unstaged` / `diff-commit` / `diff-pr` | Working tree / last commit / PR Diffview vs. `origin` |
+| | `prd` / `dft` | `gh-dash` PR dashboard / `difftastic` AST diff |
 
 See [cheatsheet.md](cheatsheet.md) for the full command reference.
 

@@ -4,7 +4,8 @@
 # URL: https://anshc.me/
 #
 # Large-Repo Prompt Architecture:
-#   - Path A (jj repos): O(1) `jj log --ignore-working-copy` (~2-5ms, zero snapshot/lock contention)
+#   - Path A (jj repos): O(1) `jj log --ignore-working-copy` (~25ms, zero snapshot/lock contention)
+#       + optional `gitstatus` check when `@` is empty so unsnapshotted disk edits light up `*`
 #   - Path B (git repos): 2-stage gitstatus:
 #       1) Instant (<1ms) `gitstatus_query -p PROMPT_FAST` so branch name NEVER disappears
 #       2) Non-blocking async `PROMPT_ASYNC` (-s 1 -u 1 -c 1 -d 1 -m 100000) updating a
@@ -28,11 +29,13 @@ GIT_LOADING_COLOR=$FG[244]
 
 # --- Per-Repo VCS Cache ---
 typeset -gA _SPIDEY_VCS_CACHE
+typeset -gA _SPIDEY_VCS_DISK_DIRTY
 typeset -gA _SPIDEY_VCS_TS
 typeset -gA _SPIDEY_VCS_LARGE
 typeset -g  _MRDEBATOR_CURRENT_WORKDIR=""
 typeset -g  _MRDEBATOR_CURRENT_BRANCH=""
 typeset -g  _MRDEBATOR_PROMPT_LABEL=""
+typeset -g  _MRDEBATOR_JJ_BASE_SYM=""
 
 # =======================================================================
 # GITSTATUS DAEMON INITIALIZATION (DUAL INSTANCES)
@@ -74,6 +77,37 @@ _mrdebator_find_jj_root() {
     return 1
 }
 
+_mrdebator_format_sym() {
+    local sym="$1"
+    if [[ "$sym" == "✔" ]]; then
+        REPLY="%{$GIT_CLEAN_COLOR%}✔%{$reset_color%}"
+    else
+        REPLY="%{$GIT_DIRTY_COLOR%}${sym}%{$reset_color%}"
+    fi
+}
+
+_mrdebator_git_porcelain_sym() {
+    local repo_root="$1"
+    REPLY=""
+    local idx="$repo_root/.git/index"
+    if [[ -f "$idx" ]] && (( $(wc -c < "$idx" 2>/dev/null || echo 0) > 2097152 )); then
+        return 1
+    fi
+    local line has_staged=0
+    while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        if [[ "${line[1,2]}" == "??" || "${line[2]}" != " " ]]; then
+            REPLY="*"
+            return 0
+        fi
+        if [[ "${line[1]}" != " " ]]; then
+            has_staged=1
+        fi
+    done < <(GIT_OPTIONAL_LOCKS=0 git -C "$repo_root" status --porcelain 2>/dev/null)
+    (( has_staged )) && REPLY="+"
+    return 0
+}
+
 _mrdebator_compute_git_indicator() {
     local workdir="$VCS_STATUS_WORKDIR"
     [[ -z "$workdir" ]] && return 1
@@ -82,11 +116,22 @@ _mrdebator_compute_git_indicator() {
         _SPIDEY_VCS_LARGE[$workdir]=1
     fi
 
-    local indicator=""
+    local disk_sym=""
     if (( VCS_STATUS_HAS_CONFLICTED > 0 || VCS_STATUS_HAS_UNSTAGED > 0 || VCS_STATUS_HAS_UNTRACKED > 0 )); then
-        indicator="%{$GIT_DIRTY_COLOR%}*%{$reset_color%}"
+        disk_sym="*"
     elif (( VCS_STATUS_HAS_STAGED > 0 )); then
-        indicator="%{$GIT_DIRTY_COLOR%}+%{$reset_color%}"
+        disk_sym="+"
+    fi
+    _SPIDEY_VCS_DISK_DIRTY[$workdir]="$disk_sym"
+
+    local indicator=""
+    if [[ -n "$disk_sym" ]]; then
+        indicator="%{$GIT_DIRTY_COLOR%}${disk_sym}%{$reset_color%}"
+    elif [[ -n "$_MRDEBATOR_JJ_BASE_SYM" ]]; then
+        # In colocated jj, Git HEAD is detached (VCS_STATUS_COMMITS_AHEAD == 0),
+        # so defer to jj's live ahead (`↑`) / clean (`✔`) state when disk is clean.
+        _mrdebator_format_sym "$_MRDEBATOR_JJ_BASE_SYM"
+        indicator="$REPLY"
     elif (( VCS_STATUS_COMMITS_AHEAD > 0 )); then
         indicator="%{$GIT_DIRTY_COLOR%}↑%{$reset_color%}"
     elif (( VCS_STATUS_HAS_UNSTAGED == -1 )); then
@@ -127,18 +172,20 @@ build_prompt() {
     _MRDEBATOR_CURRENT_WORKDIR=""
     _MRDEBATOR_CURRENT_BRANCH=""
     _MRDEBATOR_PROMPT_LABEL=""
+    _MRDEBATOR_JJ_BASE_SYM=""
 
     # Path A: Jujutsu (jj) repository — O(1) metadata read, zero snapshot/lock contention
     if (( $+commands[jj] )) && _mrdebator_find_jj_root; then
+        local jj_root="$REPLY"
         local jj_out
         jj_out=$(jj log --ignore-working-copy --no-graph --no-pager \
-            -r '@ | roots(@:: & bookmarks()) | heads(::@- & bookmarks())' \
-            -T 'if(current_working_copy, "SELF|", "BM|") ++
-            change_id.shortest(8) ++ "|" ++ local_bookmarks.map(|b|b.name()).join(",") ++ "|" ++ if(conflict, "!", if(empty, "✔", "*")) ++ "\n"' \
+            -r '@ | roots(@:: & bookmarks()) | heads(::@- & bookmarks()) | heads(remote_bookmarks(remote=~exact:"git")) | heads((::@- ~ ::remote_bookmarks(remote=~exact:"git")) & ~empty())' \
+            -T 'if(current_working_copy, "SELF", "OTHER") ++ "|" ++ change_id.shortest(8) ++ "|" ++ if(self.contained_in("@:: | ::@-"), local_bookmarks.map(|b|b.name()).join(","), "") ++ "|" ++ if(remote_bookmarks.filter(|b| b.remote() != "git"), "REM", "") ++ "|" ++ if(!empty && self.contained_in("::@-") && !self.contained_in("::remote_bookmarks(remote=~exact:\"git\")"), "AHEAD", "") ++ "|" ++ if(conflict, "!", if(empty, "✔", "*")) ++ "\n"' \
             2>/dev/null)
         if [[ -n "$jj_out" ]]; then
-            local kind cid bms sym change_id="" bookmarks="" fallback_bm="" state_sym="" label indicator
-            while IFS='|' read -r kind cid bms sym; do
+            local kind cid bms rem ahead sym change_id="" bookmarks="" fallback_bm="" state_sym=""
+            local has_remote=0 has_ahead=0 label indicator
+            while IFS='|' read -r kind cid bms rem ahead sym; do
                 if [[ "$kind" == "SELF" ]]; then
                     change_id="$cid"
                     bookmarks="$bms"
@@ -146,18 +193,62 @@ build_prompt() {
                 elif [[ -z "$fallback_bm" && -n "$bms" ]]; then
                     fallback_bm="$bms"
                 fi
+                [[ "$rem" == "REM" ]] && has_remote=1
+                [[ "$ahead" == "AHEAD" ]] && has_ahead=1
             done <<< "$jj_out"
+
             [[ -z "$bookmarks" ]] && bookmarks="$fallback_bm"
             if [[ -n "$bookmarks" ]]; then
                 label="${bookmarks} (${change_id})"
             else
                 label="${change_id}"
             fi
-            if [[ "$state_sym" == "✔" ]]; then
-                indicator="%{$GIT_CLEAN_COLOR%}✔%{$reset_color%}"
-            else
-                indicator="%{$GIT_DIRTY_COLOR%}${state_sym}%{$reset_color%}"
+
+            # Priority: Conflict (!) > Dirty @ (*) > Unsnapshotted disk (* / +) > Unpushed (↑) > Clean (✔)
+            if [[ "$state_sym" == "✔" ]] && (( has_remote && has_ahead )); then
+                state_sym="↑"
             fi
+
+            if [[ "$state_sym" != "!" && "$state_sym" != "*" && -e "$jj_root/.git" ]]; then
+                local used_gitstatus=0
+                if (( $+functions[gitstatus_query] )); then
+                    _MRDEBATOR_CURRENT_WORKDIR="$jj_root"
+                    _MRDEBATOR_CURRENT_BRANCH="$label"
+                    _MRDEBATOR_JJ_BASE_SYM="$state_sym"
+
+                    local now="${EPOCHSECONDS:-0}"
+                    local last_ts="${_SPIDEY_VCS_TS[$jj_root]:-0}"
+                    local is_large="${_SPIDEY_VCS_LARGE[$jj_root]:-0}"
+                    local ttl=0
+                    local query_timeout=0.05
+                    if (( is_large )); then
+                        ttl=5
+                        query_timeout=0
+                    fi
+
+                    if (( ! ${_GITSTATUS_NUM_INFLIGHT_PROMPT_ASYNC:-0} )) && (( now - last_ts >= ttl )); then
+                        gitstatus_query -d "$PWD" -t "$query_timeout" -c _mrdebator_vcs_async_cb 'PROMPT_ASYNC' 2>/dev/null || true
+                        if [[ "$VCS_STATUS_RESULT" == "ok-sync" ]]; then
+                            _mrdebator_compute_git_indicator || true
+                            used_gitstatus=1
+                        elif [[ "$VCS_STATUS_RESULT" == "ok-async" ]]; then
+                            used_gitstatus=1
+                        fi
+                    else
+                        used_gitstatus=1
+                    fi
+                fi
+
+                if (( used_gitstatus )); then
+                    local disk_dirty="${_SPIDEY_VCS_DISK_DIRTY[$jj_root]}"
+                    [[ -n "$disk_dirty" ]] && state_sym="$disk_dirty"
+                elif _mrdebator_git_porcelain_sym "$jj_root" && [[ -n "$REPLY" ]]; then
+                    state_sym="$REPLY"
+                fi
+            fi
+
+            _mrdebator_format_sym "$state_sym"
+            indicator="$REPLY"
             _MRDEBATOR_PROMPT_LABEL="${label//[%]/%%}"
             git_info=" %{$GIT_PROMPT_INFO%} "'${_MRDEBATOR_PROMPT_LABEL}'"%{$reset_color%} ${indicator}"
             _mrdebator_render_prompt "$git_info"
